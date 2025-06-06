@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <elf.h>
+#include <sys/stat.h>
 
 static void usage(void)
 {
@@ -119,6 +120,17 @@ int main(int argc, char **argv)
 		 */
 		n = 0;
 		if (((p_flags >> 24) & 7) == 2) {
+			struct stat st;
+
+			if (fstat(mdt, &st))
+				err(1, "failed to stat MDT\n");
+
+			/* Some of MSM8226 WCNSS firmware had wrong p_filesz */
+			if (hashoffset + p_filesz < st.st_size) {
+				p_filesz = st.st_size - hashoffset;
+				segment = realloc(segment, p_filesz);
+			}
+
 			n = pread(mdt, segment, p_filesz, hashoffset);
 			hashoffset += p_filesz;
 			if (n && n != p_filesz)
